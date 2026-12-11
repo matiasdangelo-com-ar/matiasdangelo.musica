@@ -394,7 +394,7 @@ button {
 }
 
 .nav-actions {
-  display: flex;
+  display: none;
   align-items: center;
   gap: 12px;
 }
@@ -1537,9 +1537,12 @@ button {
     padding: 0 20px;
   }
 
-  .nav-links,
-  .nav-actions .btn {
+  .nav-links {
     display: none;
+  }
+
+  .nav-actions {
+    display: flex;
   }
 
   .menu-toggle {
