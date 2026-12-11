@@ -125,28 +125,218 @@
     revealEls.forEach((el) => el.classList.add('is-visible'));
   }
 
-  /* 4. Playlist YouTube embed (evita Error 153 si se abre como archivo local file://) */
-  const playlistEmbedWrap = document.getElementById('ytPlaylistWrap');
-  if (playlistEmbedWrap) {
-    const playlistId = playlistEmbedWrap.dataset.playlistId;
-    const playlistUrl = playlistEmbedWrap.dataset.playlistUrl;
-    if (isFileProtocol && playlistUrl) {
-      playlistEmbedWrap.innerHTML = `
-        <div class="embed-local-fallback">
-          <p>YouTube bloquea reproductores incrustados cuando la página se abre como archivo local (<code>file://</code>). Al subirla a Hostinger (o verla por servidor local <code>http://</code>) el reproductor se muestra automáticamente.</p>
-          <a class="btn btn--primary btn--sm" href="${playlistUrl}" target="_blank" rel="noopener noreferrer">Escuchar en YouTube</a>
-        </div>`;
-    } else if (playlistId) {
-      const iframe = document.createElement('iframe');
-      iframe.src = `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(playlistId)}`;
-      iframe.title = 'Playlist oficial Una parte de mí — Matías Dangelo';
-      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-      iframe.allowFullscreen = true;
-      iframe.loading = 'lazy';
-      playlistEmbedWrap.innerHTML = '';
-      playlistEmbedWrap.appendChild(iframe);
+  /* 4. Reproductor propio en formato Playlist (motor YouTube IFrame API sin cuenta) */
+  const albumPlayer = document.getElementById('albumPlayer');
+  const tracklistEl = document.getElementById('albumTracklist');
+  const playPauseBtn = document.getElementById('playerPlayPause');
+  const prevBtn = document.getElementById('playerPrev');
+  const nextBtn = document.getElementById('playerNext');
+  const currentTitleEl = document.getElementById('playerCurrentTitle');
+  const timeEl = document.getElementById('playerTime');
+  const progressBar = document.getElementById('playerProgress');
+  const progressFill = document.getElementById('playerProgressFill');
+
+  if (albumPlayer && tracklistEl) {
+    const playlistId = albumPlayer.dataset.playlistId || '';
+    let trackButtons = Array.from(tracklistEl.querySelectorAll('.track-item'));
+    let currentTrack = 0;
+    let ytPlayer = null;
+    let ytReady = false;
+    let pendingPlayIndex = null;
+    let progressTimer = null;
+    let ytApiRequested = false;
+
+    const formatTime = (sec) => {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, '0')}`;
+    };
+
+    const setPlayingState = (playing) => {
+      albumPlayer.classList.toggle('is-playing', playing);
+    };
+
+    const updateActiveUI = (index) => {
+      currentTrack = (index + trackButtons.length) % trackButtons.length;
+      trackButtons.forEach((btn, i) => btn.classList.toggle('is-active', i === currentTrack));
+      const activeBtn = trackButtons[currentTrack];
+      const num = String(currentTrack + 1).padStart(2, '0');
+      const title = activeBtn?.querySelector('.track-item__title')?.textContent?.trim() || '';
+      if (currentTitleEl) currentTitleEl.textContent = `${num} · ${title}`;
+      if (progressFill) progressFill.style.width = '0%';
+      if (timeEl) timeEl.textContent = '0:00 / 0:00';
+    };
+
+    const startProgressLoop = () => {
+      if (progressTimer) clearInterval(progressTimer);
+      progressTimer = setInterval(() => {
+        if (!ytPlayer || !ytReady || typeof ytPlayer.getCurrentTime !== 'function') return;
+        const cur = ytPlayer.getCurrentTime() || 0;
+        const dur = ytPlayer.getDuration() || 0;
+        if (dur > 0) {
+          const pct = Math.min(100, (cur / dur) * 100);
+          if (progressFill) progressFill.style.width = `${pct}%`;
+          if (progressBar) progressBar.setAttribute('aria-valuenow', String(Math.round(pct)));
+          if (timeEl) timeEl.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+        }
+      }, 300);
+    };
+
+    const stopProgressLoop = () => {
+      if (progressTimer) {
+        clearInterval(progressTimer);
+        progressTimer = null;
+      }
+    };
+
+    const loadAndPlay = (index) => {
+      updateActiveUI(index);
+      const vid = trackButtons[currentTrack]?.dataset.videoId;
+      if (!vid) return;
+
+      // En file:// YouTube bloquea iframes con Error 153: abrimos el tema directo en YouTube
+      if (isFileProtocol) {
+        const url = `https://www.youtube.com/watch?v=${encodeURIComponent(vid)}&list=${encodeURIComponent(playlistId)}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+        return;
+      }
+
+      if (ytPlayer && ytReady) {
+        ytPlayer.loadVideoById(vid);
+        setPlayingState(true);
+        startProgressLoop();
+        return;
+      }
+
+      pendingPlayIndex = currentTrack;
+      initYouTubeApi(vid);
+    };
+
+    const createYTPlayer = (initialVideoId) => {
+      ytPlayer = new window.YT.Player('ytAudioPlayer', {
+        height: '200',
+        width: '200',
+        videoId: initialVideoId,
+        playerVars: {
+          autoplay: 1,
+          controls: 0,
+          rel: 0,
+          playsinline: 1,
+          origin: window.location.origin,
+        },
+        events: {
+          onReady: (ev) => {
+            ytReady = true;
+            const iframe = ev.target.getIframe();
+            if (iframe) {
+              iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            }
+            if (pendingPlayIndex !== null) {
+              const vid = trackButtons[pendingPlayIndex]?.dataset.videoId;
+              pendingPlayIndex = null;
+              if (vid) ev.target.loadVideoById(vid);
+            }
+            ev.target.playVideo();
+            setPlayingState(true);
+            startProgressLoop();
+          },
+          onStateChange: (ev) => {
+            const YTState = window.YT?.PlayerState;
+            if (!YTState) return;
+            if (ev.data === YTState.PLAYING) {
+              setPlayingState(true);
+              startProgressLoop();
+            } else if (ev.data === YTState.PAUSED) {
+              setPlayingState(false);
+              stopProgressLoop();
+            } else if (ev.data === YTState.ENDED) {
+              if (currentTrack < trackButtons.length - 1) {
+                loadAndPlay(currentTrack + 1);
+              } else {
+                setPlayingState(false);
+                stopProgressLoop();
+              }
+            }
+          },
+          onError: () => {
+            setPlayingState(false);
+            stopProgressLoop();
+          },
+        },
+      });
+    };
+
+    const initYouTubeApi = (initialVideoId) => {
+      if (window.YT && window.YT.Player) {
+        createYTPlayer(initialVideoId);
+        return;
+      }
+      if (!ytApiRequested) {
+        ytApiRequested = true;
+        const prevReady = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          if (typeof prevReady === 'function') prevReady();
+          const vid = trackButtons[pendingPlayIndex ?? currentTrack]?.dataset.videoId || initialVideoId;
+          createYTPlayer(vid);
+        };
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.async = true;
+        document.head.appendChild(tag);
+      }
+    };
+
+    const bindTracklistEvents = () => {
+      trackButtons = Array.from(tracklistEl.querySelectorAll('.track-item'));
+      trackButtons.forEach((btn, idx) => {
+        btn.addEventListener('click', () => {
+          if (idx === currentTrack && ytPlayer && ytReady && albumPlayer.classList.contains('is-playing')) {
+            ytPlayer.pauseVideo();
+          } else if (idx === currentTrack && ytPlayer && ytReady && !albumPlayer.classList.contains('is-playing')) {
+            ytPlayer.playVideo();
+          } else {
+            loadAndPlay(idx);
+          }
+        });
+      });
+    };
+
+    if (playPauseBtn) {
+      playPauseBtn.addEventListener('click', () => {
+        if (!ytPlayer || !ytReady) {
+          loadAndPlay(currentTrack);
+          return;
+        }
+        if (albumPlayer.classList.contains('is-playing')) {
+          ytPlayer.pauseVideo();
+        } else {
+          ytPlayer.playVideo();
+        }
+      });
     }
+
+    if (prevBtn) {
+      prevBtn.addEventListener('click', () => loadAndPlay(currentTrack - 1));
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => loadAndPlay(currentTrack + 1));
+    }
+
+    if (progressBar) {
+      progressBar.addEventListener('click', (e) => {
+        if (!ytPlayer || !ytReady || typeof ytPlayer.getDuration !== 'function') return;
+        const dur = ytPlayer.getDuration();
+        if (!dur) return;
+        const rect = progressBar.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        ytPlayer.seekTo(dur * ratio, true);
+        if (progressFill) progressFill.style.width = `${ratio * 100}%`;
+      });
+    }
+
+    bindTracklistEvents();
   }
 
   /* 5. YouTube Videoclip Facade (evita Error 153 con referrerpolicy + fallback en file://) */

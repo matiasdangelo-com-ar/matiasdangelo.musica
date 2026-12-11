@@ -179,18 +179,124 @@
               Una exploración personal y artística que recorre miedos, emociones, el amor y la familia. Escuchá el disco completo en Spotify o YouTube.
             </p>
 
-            <!-- Playlist de YouTube incrustada (libre acceso sin cuenta) -->
+            <!-- Reproductor propio en formato Playlist (motor YouTube sin necesidad de cuenta) -->
             <div
-              class="embed-wrap"
-              id="ytPlaylistWrap"
+              class="album-player"
+              id="albumPlayer"
               data-playlist-id="PLmuoBX8Uxkjp5ie2WUJ2DzH-JWZOFdRAK"
-              data-playlist-url="https://youtube.com/playlist?list=PLmuoBX8Uxkjp5ie2WUJ2DzH-JWZOFdRAK&amp;si=rfQPpDzFiJi4Rjuw"
             >
-              <noscript>
-                <div class="embed-local-fallback">
-                  <a class="btn btn--primary btn--sm" href="https://youtube.com/playlist?list=PLmuoBX8Uxkjp5ie2WUJ2DzH-JWZOFdRAK&amp;si=rfQPpDzFiJi4Rjuw" target="_blank" rel="noopener noreferrer">Escuchar en YouTube</a>
+              <div class="player-bar">
+                <div class="player-controls">
+                  <button class="player-icon-btn" id="playerPrev" type="button" aria-label="Canción anterior">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+                  </button>
+                  <button class="player-play-btn" id="playerPlayPause" type="button" aria-label="Reproducir o pausar">
+                    <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+                    <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+                  </button>
+                  <button class="player-icon-btn" id="playerNext" type="button" aria-label="Siguiente canción">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+                  </button>
                 </div>
-              </noscript>
+
+                <div class="player-now">
+                  <div class="player-now__top">
+                    <span class="player-now__title" id="playerCurrentTitle">01 · Solo soy una canción</span>
+                    <span class="player-now__time" id="playerTime">0:00 / 0:00</span>
+                  </div>
+                  <div class="player-progress" id="playerProgress" role="slider" tabindex="0" aria-label="Progreso de la canción" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="player-progress__fill" id="playerProgressFill"></div>
+                  </div>
+                </div>
+              </div>
+
+              <ol class="tracklist" id="albumTracklist" aria-label="Lista de canciones de Una parte de mí">
+                <li>
+                  <button class="track-item is-active" type="button" data-track-index="0" data-video-id="yfAyeOV1lYA">
+                    <span class="track-item__num">01</span>
+                    <span class="track-item__eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="track-item__title">Solo soy una canción</span>
+                    <span class="track-item__play" aria-hidden="true">▶</span>
+                  </button>
+                </li>
+                <li>
+                  <button class="track-item" type="button" data-track-index="1" data-video-id="avAEfhUQPKg">
+                    <span class="track-item__num">02</span>
+                    <span class="track-item__eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="track-item__title">Felicidad</span>
+                    <span class="track-item__play" aria-hidden="true">▶</span>
+                  </button>
+                </li>
+                <li>
+                  <button class="track-item" type="button" data-track-index="2" data-video-id="UY9PsiPKlgU">
+                    <span class="track-item__num">03</span>
+                    <span class="track-item__eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="track-item__title">Mi sueño es estar con vos</span>
+                    <span class="track-item__play" aria-hidden="true">▶</span>
+                  </button>
+                </li>
+                <li>
+                  <button class="track-item" type="button" data-track-index="3" data-video-id="z9-XkaRU-Ks">
+                    <span class="track-item__num">04</span>
+                    <span class="track-item__eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="track-item__title">Una parte de mí</span>
+                    <span class="track-item__play" aria-hidden="true">▶</span>
+                  </button>
+                </li>
+                <li>
+                  <button class="track-item" type="button" data-track-index="4" data-video-id="9Khhspc3VaA">
+                    <span class="track-item__num">05</span>
+                    <span class="track-item__eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="track-item__title">Cada vez</span>
+                    <span class="track-item__play" aria-hidden="true">▶</span>
+                  </button>
+                </li>
+                <li>
+                  <button class="track-item" type="button" data-track-index="5" data-video-id="XHFReYEnPfA">
+                    <span class="track-item__num">06</span>
+                    <span class="track-item__eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="track-item__title">La luz que hay en ti</span>
+                    <span class="track-item__play" aria-hidden="true">▶</span>
+                  </button>
+                </li>
+                <li>
+                  <button class="track-item" type="button" data-track-index="6" data-video-id="2ee7DuPrWjE">
+                    <span class="track-item__num">07</span>
+                    <span class="track-item__eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="track-item__title">Cuánto dolor</span>
+                    <span class="track-item__play" aria-hidden="true">▶</span>
+                  </button>
+                </li>
+                <li>
+                  <button class="track-item" type="button" data-track-index="7" data-video-id="AWHb1jiMuLA">
+                    <span class="track-item__num">08</span>
+                    <span class="track-item__eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="track-item__title">Amor Eterno</span>
+                    <span class="track-item__play" aria-hidden="true">▶</span>
+                  </button>
+                </li>
+                <li>
+                  <button class="track-item" type="button" data-track-index="8" data-video-id="JB9PILCIR0A">
+                    <span class="track-item__num">09</span>
+                    <span class="track-item__eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="track-item__title">No te alejes de mí</span>
+                    <span class="track-item__play" aria-hidden="true">▶</span>
+                  </button>
+                </li>
+                <li>
+                  <button class="track-item" type="button" data-track-index="9" data-video-id="7Bsu51Pea90">
+                    <span class="track-item__num">10</span>
+                    <span class="track-item__eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="track-item__title">El ritual</span>
+                    <span class="track-item__play" aria-hidden="true">▶</span>
+                  </button>
+                </li>
+              </ol>
+
+              <!-- Motor de audio YouTube (se inicializa al presionar Play) -->
+              <div class="yt-audio-engine" aria-hidden="true">
+                <div id="ytAudioPlayer"></div>
+              </div>
             </div>
 
             <div class="release-actions">

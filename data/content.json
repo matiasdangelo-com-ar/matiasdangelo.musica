@@ -21,7 +21,19 @@
     "year": "2024",
     "producer": "Preda Sound",
     "description": "Una exploración personal y artística que recorre miedos, emociones, el amor y la familia. Escuchá el disco completo en Spotify o YouTube.",
-    "cover": "assets/img/portada-una-parte-de-mi.webp"
+    "cover": "assets/img/portada-una-parte-de-mi.webp",
+    "tracks": [
+      { "id": "yfAyeOV1lYA", "title": "Solo soy una canción" },
+      { "id": "avAEfhUQPKg", "title": "Felicidad" },
+      { "id": "UY9PsiPKlgU", "title": "Mi sueño es estar con vos" },
+      { "id": "z9-XkaRU-Ks", "title": "Una parte de mí" },
+      { "id": "9Khhspc3VaA", "title": "Cada vez" },
+      { "id": "XHFReYEnPfA", "title": "La luz que hay en ti" },
+      { "id": "2ee7DuPrWjE", "title": "Cuánto dolor" },
+      { "id": "AWHb1jiMuLA", "title": "Amor Eterno" },
+      { "id": "JB9PILCIR0A", "title": "No te alejes de mí" },
+      { "id": "7Bsu51Pea90", "title": "El ritual" }
+    ]
   },
   "bio": {
     "paragraphs": [
