@@ -1566,35 +1566,45 @@ button {
 
   .hero {
     min-height: 100svh;
+    align-items: flex-end;
     padding-top: calc(var(--header-h) + 28px);
-    padding-bottom: 92px;
+    padding-bottom: 108px;
   }
 
   .hero__bg img {
-    object-position: 66% 18%;
+    object-position: 62% 16%;
+    filter: brightness(0.92) contrast(1.05) saturate(1.06);
   }
 
   .hero__scrim {
     background:
-      linear-gradient(180deg, rgba(5, 8, 11, 0.72) 0%, rgba(5, 11, 16, 0.74) 48%, rgba(5, 8, 11, 0.96) 100%),
-      radial-gradient(circle at 20% 70%, rgba(16, 185, 129, 0.16), transparent 55%);
+      linear-gradient(180deg, rgba(5, 8, 11, 0.45) 0%, rgba(5, 11, 16, 0.25) 38%, rgba(5, 8, 11, 0.88) 76%, var(--bg-obsidian) 100%),
+      radial-gradient(circle at 20% 75%, rgba(16, 185, 129, 0.14), transparent 55%);
   }
 
   .hero__title {
-    font-size: clamp(1.85rem, 8.2vw, 2.75rem);
+    font-size: clamp(1.9rem, 8.6vw, 2.75rem);
+    margin-bottom: 12px;
   }
 
   .hero__subtitle {
-    margin-bottom: 26px;
+    margin-bottom: 24px;
+    font-size: 1.05rem;
   }
 
   .hero__actions {
     width: 100%;
-    gap: 24px;
+    gap: 0;
   }
 
   .hero__cta {
-    gap: 18px;
+    gap: 0;
+  }
+
+  /* Móvil limpio: dejamos solo el CTA principal en el primer scroll */
+  .hero__cta .btn--ghost,
+  .hero__socials {
+    display: none;
   }
 
   .facts-grid {
