@@ -11,7 +11,7 @@ if (!is_file(__DIR__ . '/config.php')) {
     http_response_code(503);
     header('Content-Type: text/plain; charset=utf-8');
     header('X-Robots-Tag: noindex, nofollow');
-    echo "Falta configurar md-visitas/config.php.\nCopiá md-visitas/config.example.php a md-visitas/config.php y definí tu contraseña.";
+    echo "Falta configurar md-visitas/config.php.\nCopiá md-visitas/config.example.php a md-visitas/config.php y pegá tu STATS_TOTP_SECRET.";
     exit;
 }
 
@@ -132,8 +132,121 @@ function csvSafe(string $val): string
 
 function authSigningKey(): string
 {
-    $secret = STATS_PASSWORD_HASH !== '' ? STATS_PASSWORD_HASH : trim(STATS_PASSWORD);
-    return hash('sha256', 'md-panel-key|' . STATS_SALT . '|' . $secret);
+    $secret = defined('STATS_TOTP_SECRET') ? strtoupper(preg_replace('/\s+/', '', (string)STATS_TOTP_SECRET)) : '';
+    return hash('sha256', 'md-panel-totp-key|' . STATS_SALT . '|' . $secret);
+}
+
+/**
+ * Decodificador Base32 RFC 4648 (sin dependencias externas).
+ */
+function base32Decode(string $input): string
+{
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $clean = strtoupper(preg_replace('/[^A-Z2-7]/i', '', $input) ?? '');
+    if ($clean === '') {
+        return '';
+    }
+    $bits = '';
+    $len = strlen($clean);
+    for ($i = 0; $i < $len; $i++) {
+        $pos = strpos($alphabet, $clean[$i]);
+        if ($pos === false) {
+            return '';
+        }
+        $bits .= str_pad(decbin($pos), 5, '0', STR_PAD_LEFT);
+    }
+    $out = '';
+    $bitLen = strlen($bits);
+    for ($i = 0; $i + 8 <= $bitLen; $i += 8) {
+        $out .= chr((int)bindec(substr($bits, $i, 8)));
+    }
+    return $out;
+}
+
+/**
+ * Genera el código TOTP de 6 dígitos (RFC 6238, SHA-1, período 30 s) compatible con Google Authenticator.
+ */
+function generateTotpCode(string $base32Secret, int $timeSlice): string
+{
+    $key = base32Decode($base32Secret);
+    if ($key === '') {
+        return '';
+    }
+    $high = intdiv($timeSlice, 4294967296);
+    $low  = $timeSlice & 0xFFFFFFFF;
+    $binaryTime = pack('NN', $high, $low);
+    $hmac = hash_hmac('sha1', $binaryTime, $key, true);
+    $offset = ord($hmac[19]) & 0x0F;
+    $codeInt = (
+        ((ord($hmac[$offset]) & 0x7F) << 24) |
+        ((ord($hmac[$offset + 1]) & 0xFF) << 16) |
+        ((ord($hmac[$offset + 2]) & 0xFF) << 8) |
+        (ord($hmac[$offset + 3]) & 0xFF)
+    ) % 1000000;
+    return str_pad((string)$codeInt, 6, '0', STR_PAD_LEFT);
+}
+
+/**
+ * Verifica el token de 6 dígitos con tolerancia de ±30 s y protección anti-reutilización (replay).
+ */
+function verifyTotpToken(string $input): bool
+{
+    if (!defined('STATS_TOTP_SECRET')) {
+        return false;
+    }
+    $secret = strtoupper(preg_replace('/\s+/', '', (string)STATS_TOTP_SECRET) ?? '');
+    if (strlen($secret) < 16 || $secret === 'CAMBIAR_POR_TU_SECRETO_BASE32') {
+        return false;
+    }
+
+    $code = preg_replace('/\D+/', '', $input) ?? '';
+    if (strlen($code) !== 6) {
+        return false;
+    }
+
+    $currentSlice = (int)floor(time() / 30);
+    $matchedSlice = null;
+
+    foreach ([$currentSlice - 1, $currentSlice, $currentSlice + 1] as $slice) {
+        $expected = generateTotpCode($secret, $slice);
+        if ($expected !== '' && hash_equals($expected, $code)) {
+            $matchedSlice = $slice;
+            break;
+        }
+    }
+
+    if ($matchedSlice === null) {
+        return false;
+    }
+
+    // Protección anti-replay: rechazar si ese mismo período de 30 s ya fue usado
+    $fp = @fopen(RATE_LIMIT_FILE, 'c+');
+    if ($fp && flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
+        if (!is_array($data)) {
+            $data = [];
+        }
+        $lastSlice = (int)($data['_lastTotpSlice'] ?? 0);
+        if ($matchedSlice <= $lastSlice) {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+            return false;
+        }
+        $data['_lastTotpSlice'] = $matchedSlice;
+        unset($data[getClientKey()]);
+        rewind($fp);
+        ftruncate($fp, 0);
+        fwrite($fp, json_encode($data));
+        fflush($fp);
+        flock($fp, LOCK_UN);
+        @chmod(RATE_LIMIT_FILE, 0600);
+        fclose($fp);
+    } elseif ($fp) {
+        fclose($fp);
+    }
+
+    return true;
 }
 
 function makeAuthToken(int $ttlSeconds = 604800): string
@@ -186,22 +299,6 @@ function setAuthCookie(string $value, int $expires, bool $isHttps): void
     ]);
 }
 
-function verifyStatsPassword(string $input): bool
-{
-    $cleanInput = trim($input);
-    if ($cleanInput === '') {
-        return false;
-    }
-    if (STATS_PASSWORD_HASH !== '') {
-        return password_verify($cleanInput, STATS_PASSWORD_HASH);
-    }
-    $expected = trim(STATS_PASSWORD);
-    if ($expected === '' || $expected === 'CAMBIAR_POR_TU_CLAVE_SEGURA') {
-        return false;
-    }
-    return hash_equals($expected, $cleanInput);
-}
-
 function h(string $str): string
 {
     return htmlspecialchars($str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -243,9 +340,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mins = (int)ceil($waitSec / 60);
             $error = "Demasiados intentos fallidos. Probá nuevamente en {$mins} min.";
         } else {
-            $pass = (string)($_POST['password'] ?? '');
-            if (verifyStatsPassword($pass)) {
-                clearFailedLogins();
+            $code = (string)($_POST['totp'] ?? '');
+            if (verifyTotpToken($code)) {
                 $token = makeAuthToken();
                 setAuthCookie($token, time() + 604800, $isHttps);
                 $_COOKIE[AUTH_COOKIE_NAME] = $token;
@@ -255,7 +351,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             recordFailedLogin();
             usleep(450000);
-            $error = 'Contraseña incorrecta.';
+            $error = 'Código inválido o vencido.';
         }
     } elseif ($authed) {
         $csrf = (string)($_POST['csrf'] ?? '');
@@ -365,9 +461,11 @@ $stats = $authed ? loadStats() : [];
     }
     .login-box h1 { font-size: 1.35rem; font-weight: 600; margin: 14px 0 20px; }
     .input {
-      width: 100%; padding: 12px 14px; border-radius: 10px;
+      width: 100%; padding: 14px 16px; border-radius: 10px;
       background: #060b10; border: 1px solid var(--border); color: var(--text);
-      font-family: inherit; font-size: 0.96rem; margin-bottom: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 1.55rem; font-weight: 600; letter-spacing: 0.38em;
+      text-align: center; margin-bottom: 16px;
     }
     .input:focus { outline: none; border-color: var(--teal); }
     .alert {
@@ -442,7 +540,19 @@ $stats = $authed ? loadStats() : [];
         <?php endif; ?>
         <form method="post" autocomplete="off">
           <input type="hidden" name="action" value="login" />
-          <input class="input" type="password" name="password" placeholder="Contraseña" required autofocus />
+          <input
+            class="input"
+            type="text"
+            name="totp"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            autocomplete="one-time-code"
+            placeholder="000000"
+            aria-label="Código de 6 dígitos de Google Authenticator"
+            required
+            autofocus
+          />
           <button class="btn btn--primary" type="submit" style="width:100%; justify-content:center;">Ingresar</button>
         </form>
       </div>
@@ -504,8 +614,8 @@ $stats = $authed ? loadStats() : [];
         <div class="alert alert--ok"><?= h($notice) ?></div>
       <?php endif; ?>
 
-      <?php if (STATS_PASSWORD === 'CambiarEstaClave2027!' && STATS_PASSWORD_HASH === ''): ?>
-        <div class="alert">Recordá cambiar la contraseña inicial en <code>md-visitas/config.php</code> desde el Administrador de Archivos de Hostinger.</div>
+      <?php if (defined('STATS_TOTP_SECRET') && STATS_TOTP_SECRET === 'CAMBIAR_POR_TU_SECRETO_BASE32'): ?>
+        <div class="alert">Configurá tu <code>STATS_TOTP_SECRET</code> en <code>md-visitas/config.php</code>.</div>
       <?php endif; ?>
 
       <section class="kpis">

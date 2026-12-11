@@ -17,10 +17,10 @@ Sitio web estático, liviano y 100 % propio (HTML5 + CSS3 + JavaScript Vanilla +
 
 ## Cómo publicar en Hostinger
 
-1. **Cambiar la contraseña del panel privado:** abrí `md-visitas/config.php` y cambiá `STATS_PASSWORD` por tu propia contraseña segura.
+1. **Configurar Google Authenticator en el servidor:** copiá `md-visitas/config.example.php` a `md-visitas/config.php` en `public_html/md-visitas/` y pegá tu clave secreta Base32 en `STATS_TOTP_SECRET` (la misma que vinculás en Google Authenticator → *Ingresar clave de configuración* → *Basada en el tiempo*).
 2. **Limpiar el servidor:** en el Administrador de Archivos de Hostinger, vaciá la carpeta `public_html/` (si todavía quedan archivos de WordPress).
-3. **Subir los archivos de la web:** subí `index.html`, `404.html`, `.htaccess`, `robots.txt`, `sitemap.xml`, `assets/`, `data/`, `api/` y `md-visitas/` dentro de `public_html/`. *(No hace falta subir tus carpetas fuente `LOGOS/` ni `FOTOS/`.)*
-4. **Consultar tus estadísticas:** ingresá a `https://matiasdangelo.com.ar/md-visitas/` con tu contraseña.
+3. **Subir o conectar por Git:** conectá el repositorio en **Hostinger → Avanzado → Git** (rama `main`) apuntando a `public_html/`.
+4. **Consultar tus estadísticas:** ingresá a `https://matiasdangelo.com.ar/md-visitas/` y poné el código de 6 dígitos de Google Authenticator.
 
 ## Vista previa en tu PC
 
