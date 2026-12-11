@@ -64,6 +64,8 @@ html {
   background-color: var(--bg-obsidian);
   color: var(--text-primary);
   font-size: 16px;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
@@ -76,7 +78,8 @@ body {
   background-attachment: fixed;
   color: var(--text-primary);
   line-height: 1.65;
-  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100%;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -127,6 +130,7 @@ button {
 .section {
   padding: clamp(44px, 4.8vw, 64px) 0 clamp(84px, 8.5vw, 114px);
   position: relative;
+  overflow-x: clip;
 }
 
 .section--alt {
@@ -674,9 +678,15 @@ button {
    ========================================================================== */
 .release-grid {
   display: grid;
-  grid-template-columns: minmax(280px, 430px) 1fr;
+  grid-template-columns: minmax(280px, 430px) minmax(0, 1fr);
   gap: clamp(32px, 5vw, 64px);
   align-items: center;
+}
+
+.release-grid > *,
+.bio-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .album-art {
@@ -702,6 +712,8 @@ button {
 }
 
 .album-player {
+  width: 100%;
+  max-width: 100%;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: linear-gradient(165deg, rgba(13, 23, 33, 0.92), rgba(7, 13, 19, 0.96));
@@ -946,10 +958,12 @@ button {
   position: fixed;
   width: 200px;
   height: 200px;
-  left: -9999px;
+  left: 0;
   top: 0;
   opacity: 0;
   pointer-events: none;
+  z-index: -10;
+  clip-path: inset(50%);
   overflow: hidden;
 }
 
@@ -1515,11 +1529,12 @@ button {
 
   .release-grid,
   .bio-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .album-art {
-    max-width: 380px;
+    width: 100%;
+    max-width: 360px;
     margin: 0 auto;
   }
 
@@ -1590,6 +1605,71 @@ button {
     display: none;
   }
 
+  .video-stage::before,
+  .video-stage::after {
+    width: 180px;
+    height: 180px;
+    left: 0;
+    right: auto;
+  }
+
+  .video-stage::after {
+    left: auto;
+    right: 0;
+  }
+
+  .player-bar {
+    padding: 12px 14px;
+    gap: 12px;
+  }
+
+  .player-play-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .player-icon-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .player-now__title {
+    font-size: 0.88rem;
+  }
+
+  .track-item {
+    padding: 9px 10px;
+    gap: 10px;
+    font-size: 0.9rem;
+  }
+
+  /* Redes en celular: solo íconos centrados en una fila */
+  .socials-list {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 32px;
+    max-width: none;
+  }
+
+  .social-link {
+    padding: 12px;
+    gap: 0;
+  }
+
+  .social-link::after {
+    display: none;
+  }
+
+  .social-link__text {
+    display: none;
+  }
+
+  .social-link__icon svg {
+    width: 32px;
+    height: 32px;
+  }
+
   .yt-play-btn {
     width: 64px;
     height: 64px;
@@ -1636,10 +1716,26 @@ button {
     max-height: 68vh;
   }
 
+  /* Footer centrado y balanceado en celular */
+  .site-footer {
+    padding: 36px 0 32px;
+  }
+
   .footer-wrap {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 18px;
+    align-items: center;
+    text-align: center;
+    gap: 20px;
+  }
+
+  .footer-links {
+    justify-content: center;
+    gap: 12px 20px;
+  }
+
+  .footer-meta {
+    font-size: 0.8rem;
+    line-height: 1.5;
   }
 }
 
@@ -1682,14 +1778,6 @@ button {
     gap: 10px;
   }
 
-  .socials-list {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 22px;
-    max-width: 280px;
-    margin: 0 auto;
-  }
-
   .btn--soundwave::before,
   .btn--soundwave::after {
     animation-name: soundwavePulseMobile;
@@ -1711,7 +1799,34 @@ button {
   }
 
   .album-art {
-    max-width: 300px;
+    max-width: 280px;
+  }
+
+  .player-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .player-now {
+    order: 1;
+  }
+
+  .player-controls {
+    order: 2;
+    justify-content: center;
+    gap: 18px;
+  }
+
+  .player-play-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .player-icon-btn {
+    width: 34px;
+    height: 34px;
   }
 
   .gallery-grid {
