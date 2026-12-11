@@ -24,23 +24,70 @@ require_once __DIR__ . '/config.php';
 date_default_timezone_set(STATS_TIMEZONE);
 
 header('X-Robots-Tag: noindex, nofollow');
-header('Cache-Control: no-store, no-cache, must-revalidate');
+header('X-LiteSpeed-Cache-Control: no-cache');
+header('Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
     || (($_SERVER['SERVER_PORT'] ?? '') === '443');
 
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path'     => '/',
-    'secure'   => $isHttps,
-    'httponly' => true,
-    'samesite' => 'Lax',
-]);
-session_start();
+const AUTH_COOKIE_NAME = 'md_visitas_auth';
 
-if (empty($_SESSION['csrf'])) {
-    $_SESSION['csrf'] = bin2hex(random_bytes(24));
+function authSigningKey(): string
+{
+    $secret = STATS_PASSWORD_HASH !== '' ? STATS_PASSWORD_HASH : trim(STATS_PASSWORD);
+    return hash('sha256', 'md-panel-key|' . STATS_SALT . '|' . $secret);
+}
+
+function makeAuthToken(int $ttlSeconds = 604800): string
+{
+    $exp = time() + $ttlSeconds;
+    $sig = hash_hmac('sha256', (string)$exp, authSigningKey());
+    return $exp . '.' . $sig;
+}
+
+function isValidAuthToken(string $token): bool
+{
+    $parts = explode('.', $token, 2);
+    if (count($parts) !== 2 || !ctype_digit($parts[0])) {
+        return false;
+    }
+    $exp = (int)$parts[0];
+    if ($exp < time()) {
+        return false;
+    }
+    $expected = hash_hmac('sha256', (string)$exp, authSigningKey());
+    return hash_equals($expected, $parts[1]);
+}
+
+function makeActionToken(): string
+{
+    $bucket = (string)floor(time() / 3600);
+    return hash_hmac('sha256', 'csrf|' . $bucket, authSigningKey());
+}
+
+function isValidActionToken(string $token): bool
+{
+    $now = (int)floor(time() / 3600);
+    foreach ([$now, $now - 1] as $bucket) {
+        $expected = hash_hmac('sha256', 'csrf|' . $bucket, authSigningKey());
+        if (hash_equals($expected, $token)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function setAuthCookie(string $value, int $expires, bool $isHttps): void
+{
+    setcookie(AUTH_COOKIE_NAME, $value, [
+        'expires'  => $expires,
+        'path'     => '/',
+        'secure'   => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
 }
 
 function verifyStatsPassword(string $input): bool
@@ -81,33 +128,37 @@ function loadStats(): array
 
 $error = '';
 $notice = '';
-$authed = !empty($_SESSION['md_stats_auth']);
+$authed = isValidAuthToken((string)($_COOKIE[AUTH_COOKIE_NAME] ?? ''));
+$actionToken = makeActionToken();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string)($_POST['action'] ?? '');
-    $csrf = (string)($_POST['csrf'] ?? '');
 
-    if (!hash_equals((string)$_SESSION['csrf'], $csrf)) {
-        $error = 'Sesión vencida. Recargá la página e intentá nuevamente.';
-    } elseif ($action === 'login') {
+    if ($action === 'login') {
         $pass = (string)($_POST['password'] ?? '');
         if (verifyStatsPassword($pass)) {
-            session_regenerate_id(true);
-            $_SESSION['md_stats_auth'] = true;
-            $_SESSION['csrf'] = bin2hex(random_bytes(24));
-            header('Location: ./');
+            $token = makeAuthToken();
+            setAuthCookie($token, time() + 604800, $isHttps);
+            $_COOKIE[AUTH_COOKIE_NAME] = $token;
+            $authed = true;
+            header('Location: ./?t=' . time());
             exit;
         }
         usleep(450000);
         $error = 'Contraseña incorrecta.';
-    } elseif ($authed && $action === 'logout') {
-        $_SESSION = [];
-        session_destroy();
-        header('Location: ./');
-        exit;
-    } elseif ($authed && $action === 'reset') {
-        @unlink(STATS_VISITS_FILE);
-        $notice = 'Contador reiniciado a cero.';
+    } elseif ($authed) {
+        $csrf = (string)($_POST['csrf'] ?? '');
+        if (!isValidActionToken($csrf)) {
+            $error = 'Sesión vencida. Recargá la página e intentá nuevamente.';
+        } elseif ($action === 'logout') {
+            setAuthCookie('', time() - 3600, $isHttps);
+            unset($_COOKIE[AUTH_COOKIE_NAME]);
+            header('Location: ./');
+            exit;
+        } elseif ($action === 'reset') {
+            @unlink(STATS_VISITS_FILE);
+            $notice = 'Contador reiniciado a cero.';
+        }
     }
 }
 
@@ -282,7 +333,6 @@ $stats = $authed ? loadStats() : [];
           <div class="alert"><?= h($error) ?></div>
         <?php endif; ?>
         <form method="post" autocomplete="off">
-          <input type="hidden" name="csrf" value="<?= h((string)$_SESSION['csrf']) ?>" />
           <input type="hidden" name="action" value="login" />
           <input class="input" type="password" name="password" placeholder="Contraseña" required autofocus />
           <button class="btn btn--primary" type="submit" style="width:100%; justify-content:center;">Ingresar</button>
@@ -326,12 +376,12 @@ $stats = $authed ? loadStats() : [];
           <a class="btn" href="../">Ver sitio</a>
           <a class="btn" href="?export=csv">Exportar CSV</a>
           <form method="post" onsubmit="return confirm('¿Seguro que querés reiniciar el contador a cero?');">
-            <input type="hidden" name="csrf" value="<?= h((string)$_SESSION['csrf']) ?>" />
+            <input type="hidden" name="csrf" value="<?= h($actionToken) ?>" />
             <input type="hidden" name="action" value="reset" />
             <button class="btn btn--danger" type="submit">Reiniciar</button>
           </form>
           <form method="post">
-            <input type="hidden" name="csrf" value="<?= h((string)$_SESSION['csrf']) ?>" />
+            <input type="hidden" name="csrf" value="<?= h($actionToken) ?>" />
             <input type="hidden" name="action" value="logout" />
             <button class="btn btn--primary" type="submit">Salir</button>
           </form>
