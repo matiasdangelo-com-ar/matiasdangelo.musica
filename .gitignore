@@ -1,0 +1,14 @@
+# Configuración y datos privados del panel de visitas (no subir contraseñas a GitHub)
+md-visitas/config.php
+md-visitas/visits.json
+md-visitas/geo-cache.json
+
+# Carpetas fuente locales sin optimizar
+LOGOS/
+FOTOS/
+
+# Archivos de sistema y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

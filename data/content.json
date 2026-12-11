@@ -1,0 +1,116 @@
+{
+  "artist": {
+    "name": "Matías Dangelo",
+    "displayName": "Matias Dangelo",
+    "role": "Cantante y compositor",
+    "location": "El Palomar, Buenos Aires, Argentina",
+    "domain": "https://matiasdangelo.com.ar"
+  },
+  "links": {
+    "spotifyArtist": "https://open.spotify.com/intl-es/artist/5fK6BbXRxRsHXROEVekG6B?si=HS6QAQ0oRamdR3P3U3zOLg",
+    "spotifyAlbum": "https://open.spotify.com/intl-es/album/30p6Pb7lNGnjt8NNr34Cu0?si=Vvg3j2DFQdWk6gUhE0EaEw",
+    "youtubeChannel": "https://www.youtube.com/@MatiasDangeloMusica",
+    "youtubeFeaturedVideo": "https://www.youtube.com/watch?v=Mazi86tizfE",
+    "youtubeFeaturedVideoId": "Mazi86tizfE",
+    "youtubeAlbumPlaylist": "https://youtube.com/playlist?list=PLmuoBX8Uxkjp5ie2WUJ2DzH-JWZOFdRAK&si=rfQPpDzFiJi4Rjuw",
+    "youtubeAlbumPlaylistId": "PLmuoBX8Uxkjp5ie2WUJ2DzH-JWZOFdRAK",
+    "instagram": "https://www.instagram.com/matiasdangelomusica"
+  },
+  "featuredRelease": {
+    "title": "Una parte de mí",
+    "year": "2024",
+    "producer": "Preda Sound",
+    "description": "Una exploración personal y artística que recorre miedos, emociones, el amor y la familia. Escuchá el disco completo en Spotify o YouTube.",
+    "cover": "assets/img/portada-una-parte-de-mi.webp"
+  },
+  "bio": {
+    "paragraphs": [
+      "Matias Dangelo es un cantante y compositor oriundo de El Palomar, Buenos Aires, Argentina. Su carrera artística comenzó a los 12 años con clases de teatro y a los 15, su abuela le regaló su primera guitarra criolla; a sus 17, además de adquirir una guitarra eléctrica, tomó sus primeras clases de canto.",
+      "Criado en una familia que lo alentaba a priorizar los estudios, Matias encontró una gran influencia en su tío, un músico dedicado. Aunque intentó ingresar al Instituto Nacional de Artes Dramáticas en 2005, no lo logró, y sus sueños artísticos se pospusieron cuando tuvo su primer hijo a los 19 años. Sin embargo, en 2019, un concierto sinfónico de Abel Pintos reavivó su pasión por la música.",
+      "En 2020, Matias retomó las clases de canto y comenzó a componer sus primeras canciones. Contactó a Marcelo Predacino, quien abrió las puertas de su estudio, Preda Sound. Trabajar con el equipo fue una experiencia enriquecedora y reveladora, ayudándolo a desarrollar su estilo musical.",
+      "Su disco debut \"Una parte de mí\" es una exploración personal y artística. La canción homónima refleja a un Matias sensible y explorador, enfrentando miedos y emociones, inspirado en el amor y la familia. Influenciado por artistas como Abel Pintos, David Bisbal, Sin Bandera, Nahuel Pennisi y Marcelo Predacino, Matias Dangelo presenta un estilo único y emotivo en sus canciones."
+    ],
+    "facts": [
+      { "label": "Álbum Debut", "value": "Una parte de mí" },
+      { "label": "Lanzamiento", "value": "2024" },
+      { "label": "Productora", "value": "Preda Sound" }
+    ]
+  },
+  "gallery": [
+    {
+      "src": "assets/img/estudio-perfil.webp",
+      "alt": "Primer plano de Matias Dangelo grabando voces en Preda Sound",
+      "caption": "Grabación de voces · Preda Sound"
+    },
+    {
+      "src": "assets/img/estudio-control.webp",
+      "alt": "Sala de control en Preda Sound",
+      "caption": "Preda Sound"
+    },
+    {
+      "src": "assets/img/urbano-lunapark.webp",
+      "alt": "Matias Dangelo frente al Luna Park",
+      "caption": "Buenos Aires"
+    },
+    {
+      "src": "assets/img/vivo-banda-1.webp",
+      "alt": "Matias Dangelo cantando en vivo con banda",
+      "caption": "Show en vivo"
+    },
+    {
+      "src": "assets/img/urbano-retrato.webp",
+      "alt": "Retrato urbano de Matias Dangelo",
+      "caption": "Buenos Aires"
+    },
+    {
+      "src": "assets/img/vivo-escenario.webp",
+      "alt": "Matias Dangelo en vivo sobre el escenario",
+      "caption": "En vivo"
+    },
+    {
+      "src": "assets/img/estudio-rodaje.webp",
+      "alt": "Rodaje en estudio",
+      "caption": "Rodaje"
+    },
+    {
+      "src": "assets/img/vivo-banda-2.webp",
+      "alt": "Matias Dangelo en el escenario durante show en vivo",
+      "caption": "Show en vivo"
+    },
+    {
+      "src": "assets/img/estudio-guitarra.webp",
+      "alt": "Matias Dangelo tocando la guitarra en el estudio",
+      "caption": "Estudio"
+    },
+    {
+      "src": "assets/img/vivo-guitarra.webp",
+      "alt": "Matias Dangelo con guitarra acústica",
+      "caption": "Acústico"
+    },
+    {
+      "src": "assets/img/urbano-alem.webp",
+      "alt": "Matias Dangelo en Avenida Alem, Buenos Aires",
+      "caption": "Buenos Aires"
+    },
+    {
+      "src": "assets/img/vivo-spotlight.webp",
+      "alt": "Matias Dangelo con micrófono",
+      "caption": "En vivo"
+    },
+    {
+      "src": "assets/img/vivo-voz.webp",
+      "alt": "Matias Dangelo cantando en vivo",
+      "caption": "En vivo"
+    },
+    {
+      "src": "assets/img/urbano-silueta.webp",
+      "alt": "Silueta de perfil de Matias Dangelo",
+      "caption": "Retrato"
+    },
+    {
+      "src": "assets/img/retrato-guitarra.webp",
+      "alt": "Matias Dangelo con guitarra",
+      "caption": "Acústico"
+    }
+  ]
+}
