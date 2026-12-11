@@ -13,6 +13,10 @@ if (!is_file(__DIR__ . '/config.php')) {
     exit;
 }
 
+if (function_exists('opcache_invalidate')) {
+    @opcache_invalidate(__DIR__ . '/config.php', true);
+}
+
 require_once __DIR__ . '/config.php';
 
 date_default_timezone_set(STATS_TIMEZONE);

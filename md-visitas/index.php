@@ -15,6 +15,10 @@ if (!is_file(__DIR__ . '/config.php')) {
     exit;
 }
 
+if (function_exists('opcache_invalidate')) {
+    @opcache_invalidate(__DIR__ . '/config.php', true);
+}
+
 require_once __DIR__ . '/config.php';
 
 date_default_timezone_set(STATS_TIMEZONE);
@@ -23,14 +27,15 @@ header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+    || (($_SERVER['SERVER_PORT'] ?? '') === '443');
 
 session_set_cookie_params([
     'lifetime' => 0,
-    'path'     => '/md-visitas/',
+    'path'     => '/',
     'secure'   => $isHttps,
     'httponly' => true,
-    'samesite' => 'Strict',
+    'samesite' => 'Lax',
 ]);
 session_start();
 
@@ -40,10 +45,12 @@ if (empty($_SESSION['csrf'])) {
 
 function verifyStatsPassword(string $input): bool
 {
+    $cleanInput = trim($input);
     if (STATS_PASSWORD_HASH !== '') {
-        return password_verify($input, STATS_PASSWORD_HASH);
+        return password_verify($cleanInput, STATS_PASSWORD_HASH);
     }
-    return STATS_PASSWORD !== '' && hash_equals(STATS_PASSWORD, $input);
+    $expected = trim(STATS_PASSWORD);
+    return $expected !== '' && hash_equals($expected, $cleanInput);
 }
 
 function h(string $str): string
@@ -197,8 +204,7 @@ $stats = $authed ? loadStats() : [];
       border-radius: 18px; background: var(--surface); border: 1px solid var(--border);
       box-shadow: 0 24px 60px rgba(0,0,0,0.6);
     }
-    .login-box h1 { font-size: 1.4rem; font-weight: 600; margin: 16px 0 6px; }
-    .login-box p { color: var(--muted); font-size: 0.92rem; margin-bottom: 20px; }
+    .login-box h1 { font-size: 1.35rem; font-weight: 600; margin: 14px 0 20px; }
     .input {
       width: 100%; padding: 12px 14px; border-radius: 10px;
       background: #060b10; border: 1px solid var(--border); color: var(--text);
@@ -269,11 +275,9 @@ $stats = $authed ? loadStats() : [];
     <?php if (!$authed): ?>
       <div class="login-box">
         <a class="brand" href="../">
-          <img src="../assets/img/logo-md.svg" alt="MD" />
           <span>Matias Dangelo</span>
         </a>
         <h1>Panel de visitas</h1>
-        <p>Acceso privado para consultar visitas por localidad, provincia y país.</p>
         <?php if ($error !== ''): ?>
           <div class="alert"><?= h($error) ?></div>
         <?php endif; ?>
@@ -316,7 +320,6 @@ $stats = $authed ? loadStats() : [];
       ?>
       <header class="topbar">
         <a class="brand" href="../">
-          <img src="../assets/img/logo-md.svg" alt="MD" />
           <span>Matias Dangelo · Estadísticas</span>
         </a>
         <div class="actions">
