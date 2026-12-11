@@ -33,6 +33,102 @@ $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || (($_SERVER['SERVER_PORT'] ?? '') === '443');
 
 const AUTH_COOKIE_NAME = 'md_visitas_auth';
+const RATE_LIMIT_FILE = __DIR__ . '/rate-limit.json';
+const RATE_LIMIT_MAX_ATTEMPTS = 5;
+const RATE_LIMIT_WINDOW_SEC = 900; // 15 minutos
+
+function getClientKey(): string
+{
+    $ip = (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    return substr(hash('sha256', 'rl|' . $ip . '|' . STATS_SALT), 0, 20);
+}
+
+function checkRateLimit(): int
+{
+    if (!is_file(RATE_LIMIT_FILE)) {
+        return 0;
+    }
+    $raw = @file_get_contents(RATE_LIMIT_FILE);
+    $data = is_string($raw) ? json_decode($raw, true) : null;
+    if (!is_array($data)) {
+        return 0;
+    }
+    $key = getClientKey();
+    $entry = $data[$key] ?? null;
+    if (!is_array($entry)) {
+        return 0;
+    }
+    $now = time();
+    $attempts = array_values(array_filter((array)($entry['ts'] ?? []), static fn($t) => is_int($t) && ($now - $t) < RATE_LIMIT_WINDOW_SEC));
+    if (count($attempts) >= RATE_LIMIT_MAX_ATTEMPTS) {
+        $oldest = min($attempts);
+        return max(1, RATE_LIMIT_WINDOW_SEC - ($now - $oldest));
+    }
+    return 0;
+}
+
+function recordFailedLogin(): void
+{
+    $fp = @fopen(RATE_LIMIT_FILE, 'c+');
+    if (!$fp) {
+        return;
+    }
+    if (flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
+        if (!is_array($data)) {
+            $data = [];
+        }
+        $now = time();
+        $key = getClientKey();
+        $prev = array_values(array_filter((array)($data[$key]['ts'] ?? []), static fn($t) => is_int($t) && ($now - $t) < RATE_LIMIT_WINDOW_SEC));
+        $prev[] = $now;
+        $data[$key] = ['ts' => array_slice($prev, -RATE_LIMIT_MAX_ATTEMPTS)];
+        if (count($data) > 500) {
+            $data = array_slice($data, -300, null, true);
+        }
+        rewind($fp);
+        ftruncate($fp, 0);
+        fwrite($fp, json_encode($data));
+        fflush($fp);
+        flock($fp, LOCK_UN);
+        @chmod(RATE_LIMIT_FILE, 0600);
+    }
+    fclose($fp);
+}
+
+function clearFailedLogins(): void
+{
+    if (!is_file(RATE_LIMIT_FILE)) {
+        return;
+    }
+    $fp = @fopen(RATE_LIMIT_FILE, 'c+');
+    if (!$fp) {
+        return;
+    }
+    if (flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
+        if (is_array($data)) {
+            unset($data[getClientKey()]);
+            rewind($fp);
+            ftruncate($fp, 0);
+            fwrite($fp, json_encode($data));
+            fflush($fp);
+        }
+        flock($fp, LOCK_UN);
+    }
+    fclose($fp);
+}
+
+function csvSafe(string $val): string
+{
+    $clean = str_replace(["\r", "\n"], ' ', $val);
+    if ($clean !== '' && in_array($clean[0], ['=', '+', '-', '@', "\t"], true)) {
+        return "'" . $clean;
+    }
+    return $clean;
+}
 
 function authSigningKey(): string
 {
@@ -83,7 +179,7 @@ function setAuthCookie(string $value, int $expires, bool $isHttps): void
 {
     setcookie(AUTH_COOKIE_NAME, $value, [
         'expires'  => $expires,
-        'path'     => '/',
+        'path'     => '/md-visitas',
         'secure'   => $isHttps,
         'httponly' => true,
         'samesite' => 'Lax',
@@ -93,11 +189,17 @@ function setAuthCookie(string $value, int $expires, bool $isHttps): void
 function verifyStatsPassword(string $input): bool
 {
     $cleanInput = trim($input);
+    if ($cleanInput === '') {
+        return false;
+    }
     if (STATS_PASSWORD_HASH !== '') {
         return password_verify($cleanInput, STATS_PASSWORD_HASH);
     }
     $expected = trim(STATS_PASSWORD);
-    return $expected !== '' && hash_equals($expected, $cleanInput);
+    if ($expected === '' || $expected === 'CAMBIAR_POR_TU_CLAVE_SEGURA') {
+        return false;
+    }
+    return hash_equals($expected, $cleanInput);
 }
 
 function h(string $str): string
@@ -135,17 +237,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string)($_POST['action'] ?? '');
 
     if ($action === 'login') {
-        $pass = (string)($_POST['password'] ?? '');
-        if (verifyStatsPassword($pass)) {
-            $token = makeAuthToken();
-            setAuthCookie($token, time() + 604800, $isHttps);
-            $_COOKIE[AUTH_COOKIE_NAME] = $token;
-            $authed = true;
-            header('Location: ./?t=' . time());
-            exit;
+        $waitSec = checkRateLimit();
+        if ($waitSec > 0) {
+            http_response_code(429);
+            $mins = (int)ceil($waitSec / 60);
+            $error = "Demasiados intentos fallidos. Probá nuevamente en {$mins} min.";
+        } else {
+            $pass = (string)($_POST['password'] ?? '');
+            if (verifyStatsPassword($pass)) {
+                clearFailedLogins();
+                $token = makeAuthToken();
+                setAuthCookie($token, time() + 604800, $isHttps);
+                $_COOKIE[AUTH_COOKIE_NAME] = $token;
+                $authed = true;
+                header('Location: ./?t=' . time());
+                exit;
+            }
+            recordFailedLogin();
+            usleep(450000);
+            $error = 'Contraseña incorrecta.';
         }
-        usleep(450000);
-        $error = 'Contraseña incorrecta.';
     } elseif ($authed) {
         $csrf = (string)($_POST['csrf'] ?? '');
         if (!isValidActionToken($csrf)) {
@@ -158,31 +269,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'reset') {
             @unlink(STATS_VISITS_FILE);
             $notice = 'Contador reiniciado a cero.';
+        } elseif ($action === 'export_csv') {
+            $stats = loadStats();
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="visitas-matiasdangelo-' . date('Y-m-d') . '.csv"');
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Localidad', 'Provincia', 'Pais', 'Visitas Unicas', 'Vistas Totales']);
+            $cities = $stats['cities'];
+            uasort($cities, static fn($a, $b) => ($b['unique'] ?? 0) <=> ($a['unique'] ?? 0));
+            foreach ($cities as $c) {
+                fputcsv($out, [
+                    csvSafe((string)($c['city'] ?? '')),
+                    csvSafe((string)($c['region'] ?? '')),
+                    csvSafe((string)($c['country'] ?? '')),
+                    (int)($c['unique'] ?? 0),
+                    (int)($c['hits'] ?? 0),
+                ]);
+            }
+            fclose($out);
+            exit;
         }
     }
-}
-
-// Exportación CSV solo para usuario autenticado
-if ($authed && (($_GET['export'] ?? '') === 'csv')) {
-    $stats = loadStats();
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="visitas-matiasdangelo-' . date('Y-m-d') . '.csv"');
-    $out = fopen('php://output', 'w');
-    fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['Localidad', 'Provincia', 'Pais', 'Visitas Unicas', 'Vistas Totales']);
-    $cities = $stats['cities'];
-    uasort($cities, static fn($a, $b) => ($b['unique'] ?? 0) <=> ($a['unique'] ?? 0));
-    foreach ($cities as $c) {
-        fputcsv($out, [
-            $c['city'] ?? '',
-            $c['region'] ?? '',
-            $c['country'] ?? '',
-            (int)($c['unique'] ?? 0),
-            (int)($c['hits'] ?? 0),
-        ]);
-    }
-    fclose($out);
-    exit;
 }
 
 $stats = $authed ? loadStats() : [];
@@ -374,8 +482,12 @@ $stats = $authed ? loadStats() : [];
         </a>
         <div class="actions">
           <a class="btn" href="../">Ver sitio</a>
-          <a class="btn" href="?export=csv">Exportar CSV</a>
-          <form method="post" onsubmit="return confirm('¿Seguro que querés reiniciar el contador a cero?');">
+          <form method="post">
+            <input type="hidden" name="csrf" value="<?= h($actionToken) ?>" />
+            <input type="hidden" name="action" value="export_csv" />
+            <button class="btn" type="submit">Exportar CSV</button>
+          </form>
+          <form method="post" id="resetStatsForm">
             <input type="hidden" name="csrf" value="<?= h($actionToken) ?>" />
             <input type="hidden" name="action" value="reset" />
             <button class="btn btn--danger" type="submit">Reiniciar</button>
@@ -559,5 +671,6 @@ $stats = $authed ? loadStats() : [];
       </section>
     <?php endif; ?>
   </div>
+  <script src="panel.js" defer></script>
 </body>
 </html>

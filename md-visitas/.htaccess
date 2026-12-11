@@ -1,7 +1,7 @@
-# Proteger datos, tracker interno y configuración del panel privado
+# Proteger datos, tracker interno, rate-limit y configuración del panel privado
 Options -Indexes
 
-<FilesMatch "^(config\.php|track\.php|visits\.json|geo-cache\.json)$">
+<FilesMatch "^(config\.php|config\.example\.php|track\.php|visits\.json|geo-cache\.json|rate-limit\.json)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>

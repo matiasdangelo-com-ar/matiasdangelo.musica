@@ -342,12 +342,23 @@
   /* 5. Videoclip incrustado (fallback automático solo si se abre por doble clic file://) */
   const ytVideoWrap = document.getElementById('ytVideoWrap');
   if (ytVideoWrap && isFileProtocol) {
-    const videoUrl = ytVideoWrap.dataset.videoUrl || 'https://www.youtube.com/watch?v=Mazi86tizfE';
-    ytVideoWrap.innerHTML = `
-      <div class="yt-embed__local">
-        <p>YouTube bloquea videos incrustados al abrir como archivo local (<code>file://</code>). En Hostinger o <code>http://localhost</code> se reproduce directamente acá.</p>
-        <a class="btn btn--primary" href="${videoUrl}" target="_blank" rel="noopener noreferrer">Ver en YouTube</a>
-      </div>`;
+    const rawUrl = ytVideoWrap.dataset.videoUrl || 'https://www.youtube.com/watch?v=Mazi86tizfE';
+    const safeUrl = /^https:\/\/(www\.)?youtube\.com\/watch\?v=[A-Za-z0-9_-]+$/.test(rawUrl)
+      ? rawUrl
+      : 'https://www.youtube.com/watch?v=Mazi86tizfE';
+    const box = document.createElement('div');
+    box.className = 'yt-embed__local';
+    const msg = document.createElement('p');
+    msg.textContent =
+      'YouTube bloquea videos incrustados al abrir como archivo local (file://). En Hostinger o http://localhost se reproduce directamente acá.';
+    const link = document.createElement('a');
+    link.className = 'btn btn--primary';
+    link.href = safeUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Ver en YouTube';
+    box.append(msg, link);
+    ytVideoWrap.replaceChildren(box);
   }
 
   /* 6. Gallery Lightbox */
@@ -438,7 +449,10 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const isSafeAssetPath = (src) => /^assets\/img\/[A-Za-z0-9._-]+\.(webp|jpg|jpeg|png|svg)$/i.test(String(src || ''));
 
   const hydrateFromJson = async () => {
     if (isFileProtocol) {
@@ -469,14 +483,17 @@
       }
 
       if (galleryGrid && Array.isArray(data.gallery) && data.gallery.length > 0) {
-        galleryGrid.innerHTML = data.gallery
-          .map(
-            (item) => `
-            <figure class="gallery-card" tabindex="0" role="button" data-caption="${escapeHtml(item.caption)}" aria-label="Ampliar foto: ${escapeHtml(item.alt)}">
-              <img src="${escapeHtml(item.src)}" alt="${escapeHtml(item.alt)}" loading="lazy" decoding="async" />
-            </figure>`
-          )
-          .join('');
+        const safeItems = data.gallery.filter((item) => isSafeAssetPath(item.src));
+        if (safeItems.length > 0) {
+          galleryGrid.innerHTML = safeItems
+            .map(
+              (item) => `
+              <figure class="gallery-card" tabindex="0" role="button" data-caption="${escapeHtml(item.caption)}" aria-label="Ampliar foto: ${escapeHtml(item.alt)}">
+                <img src="${escapeHtml(item.src)}" alt="${escapeHtml(item.alt)}" loading="lazy" decoding="async" />
+              </figure>`
+            )
+            .join('');
+        }
       }
     } catch (_) {
       // Mantiene el HTML estático si falla la lectura

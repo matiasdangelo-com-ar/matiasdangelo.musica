@@ -21,6 +21,7 @@ require_once __DIR__ . '/config.php';
 
 date_default_timezone_set(STATS_TIMEZONE);
 header('Cache-Control: no-store, no-cache, must-revalidate');
+header('X-LiteSpeed-Cache-Control: no-cache');
 header('X-Robots-Tag: noindex, nofollow');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -28,28 +29,49 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+// Bloquear envíos cross-site forjados desde dominios externos (OWASP CSRF/Abuse)
+$secFetchSite = strtolower((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? ''));
+if ($secFetchSite !== '' && !in_array($secFetchSite, ['same-origin', 'same-site', 'none'], true)) {
+    http_response_code(204);
+    exit;
+}
+
+$origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
+$host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+if ($origin !== '' && $host !== '') {
+    $originHost = strtolower((string)(parse_url($origin, PHP_URL_HOST) ?? ''));
+    $cleanHost = strtolower((string)preg_replace('/:\d+$/', '', $host));
+    if ($originHost !== '' && $originHost !== $cleanHost) {
+        http_response_code(204);
+        exit;
+    }
+}
+
+$ua = substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300);
 if ($ua === '' || preg_match('/bot|crawl|spider|slurp|bingpreview|lighthouse|pagespeed|curl|wget|python|headless|whatsapp|facebookexternalhit|telegrambot|discordbot|twitterbot|semrush|ahrefs|mj12bot|yandex/i', $ua)) {
     http_response_code(204);
     exit;
 }
 
 /**
- * Obtiene la IP del visitante (solo en memoria para geolocalización y hash anónimo).
+ * Obtiene la IP real sin confiar en cabeceras X-Forwarded-For falsificadas desde internet.
  */
 function getVisitorIp(): string
 {
-    $candidates = [
-        $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '',
-        $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '',
-        $_SERVER['REMOTE_ADDR'] ?? '',
-    ];
+    $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
 
-    foreach ($candidates as $raw) {
-        if ($raw === '') {
-            continue;
+    // Solo confiar en cabeceras de proxy si la conexión llega de Cloudflare o de un proxy interno privado
+    $isPrivateProxy = $remote !== '' && !filter_var($remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+
+    if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+        $cfIp = trim((string)$_SERVER['HTTP_CF_CONNECTING_IP']);
+        if (filter_var($cfIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return $cfIp;
         }
-        $parts = array_map('trim', explode(',', $raw));
+    }
+
+    if ($isPrivateProxy && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        $parts = array_map('trim', explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']));
         foreach ($parts as $ip) {
             if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
                 return $ip;
@@ -57,7 +79,20 @@ function getVisitorIp(): string
         }
     }
 
-    return (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    return $remote;
+}
+
+/**
+ * Limpia textos de geolocalización (sin caracteres de control ni largos excesivos).
+ */
+function sanitizeGeoLabel(string $val, string $fallback): string
+{
+    $clean = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', trim($val));
+    $clean = trim((string)$clean);
+    if ($clean === '') {
+        return $fallback;
+    }
+    return mb_substr($clean, 0, 80, 'UTF-8');
 }
 
 /**
@@ -131,28 +166,28 @@ function resolveGeo(string $ip): array
     if (is_string($resp)) {
         $data = json_decode($resp, true);
         if (is_array($data) && !empty($data['success'])) {
-            $geo['country'] = trim((string)($data['country'] ?? '')) ?: 'Desconocido';
-            $geo['region']  = trim((string)($data['region'] ?? '')) ?: 'Desconocida';
-            $geo['city']    = trim((string)($data['city'] ?? '')) ?: 'Desconocida';
+            $geo['country'] = sanitizeGeoLabel((string)($data['country'] ?? ''), 'Desconocido');
+            $geo['region']  = sanitizeGeoLabel((string)($data['region'] ?? ''), 'Desconocida');
+            $geo['city']    = sanitizeGeoLabel((string)($data['city'] ?? ''), 'Desconocida');
         }
     }
 
-    // 2) Fallback: ip-api.com si ipwho.is no devolvió datos
+    // 2) Fallback HTTPS: ipapi.co (solo conexiones cifradas TLS)
     if ($geo['country'] === 'Desconocido') {
-        $resp2 = @file_get_contents('http://ip-api.com/json/' . rawurlencode($ip) . '?fields=status,country,regionName,city&lang=es', false, $ctx);
+        $resp2 = @file_get_contents('https://ipapi.co/' . rawurlencode($ip) . '/json/', false, $ctx);
         if (is_string($resp2)) {
             $data2 = json_decode($resp2, true);
-            if (is_array($data2) && ($data2['status'] ?? '') === 'success') {
-                $geo['country'] = trim((string)($data2['country'] ?? '')) ?: 'Desconocido';
-                $geo['region']  = trim((string)($data2['regionName'] ?? '')) ?: 'Desconocida';
-                $geo['city']    = trim((string)($data2['city'] ?? '')) ?: 'Desconocida';
+            if (is_array($data2) && empty($data2['error']) && !empty($data2['country_name'])) {
+                $geo['country'] = sanitizeGeoLabel((string)($data2['country_name'] ?? ''), 'Desconocido');
+                $geo['region']  = sanitizeGeoLabel((string)($data2['region'] ?? ''), 'Desconocida');
+                $geo['city']    = sanitizeGeoLabel((string)($data2['city'] ?? ''), 'Desconocida');
             }
         }
     }
 
     // 3) Fallback Cloudflare country header si existe
     if ($geo['country'] === 'Desconocido' && !empty($_SERVER['HTTP_CF_IPCOUNTRY'])) {
-        $geo['country'] = strtoupper(trim((string)$_SERVER['HTTP_CF_IPCOUNTRY']));
+        $geo['country'] = sanitizeGeoLabel(strtoupper((string)$_SERVER['HTTP_CF_IPCOUNTRY']), 'Desconocido');
     }
 
     // Guardar en caché anónima (límite 2000 entradas para mantener el archivo liviano)
@@ -168,6 +203,7 @@ function resolveGeo(string $ip): array
             $cache = array_slice($cache, 0, 1500, true);
         }
         @file_put_contents(STATS_GEO_CACHE_FILE, json_encode($cache, JSON_UNESCAPED_UNICODE), LOCK_EX);
+        @chmod(STATS_GEO_CACHE_FILE, 0600);
     }
 
     return $geo;
@@ -296,6 +332,7 @@ if (flock($fp, LOCK_EX)) {
     fwrite($fp, json_encode($stats, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
     fflush($fp);
     flock($fp, LOCK_UN);
+    @chmod(STATS_VISITS_FILE, 0600);
 }
 
 fclose($fp);

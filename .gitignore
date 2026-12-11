@@ -2,6 +2,7 @@
 md-visitas/config.php
 md-visitas/visits.json
 md-visitas/geo-cache.json
+md-visitas/rate-limit.json
 
 # Carpetas fuente locales sin optimizar
 LOGOS/
