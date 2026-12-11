@@ -339,41 +339,15 @@
     bindTracklistEvents();
   }
 
-  /* 5. YouTube Videoclip Facade (evita Error 153 con referrerpolicy + fallback en file://) */
-  const ytFacade = document.getElementById('ytFacade');
-  if (ytFacade) {
-    const activateVideo = () => {
-      const videoId = ytFacade.dataset.videoId;
-      const videoUrl = ytFacade.dataset.videoUrl;
-      if (!videoId || ytFacade.dataset.loaded === 'true') return;
-
-      // En file:// los navegadores no envían Referer y YouTube devuelve Error 153:
-      // abrimos el video directo en YouTube en una pestaña nueva.
-      if (isFileProtocol && videoUrl) {
-        window.open(videoUrl, '_blank', 'noopener,noreferrer');
-        return;
-      }
-
-      ytFacade.dataset.loaded = 'true';
-      const videoStage = document.getElementById('videoStage');
-      if (videoStage) videoStage.classList.add('is-playing');
-      const iframe = document.createElement('iframe');
-      iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
-      iframe.title = ytFacade.dataset.videoTitle || 'Video oficial en YouTube';
-      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-      iframe.allowFullscreen = true;
-      ytFacade.innerHTML = '';
-      ytFacade.appendChild(iframe);
-    };
-
-    ytFacade.addEventListener('click', activateVideo);
-    ytFacade.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        activateVideo();
-      }
-    });
+  /* 5. Videoclip incrustado (fallback automático solo si se abre por doble clic file://) */
+  const ytVideoWrap = document.getElementById('ytVideoWrap');
+  if (ytVideoWrap && isFileProtocol) {
+    const videoUrl = ytVideoWrap.dataset.videoUrl || 'https://www.youtube.com/watch?v=Mazi86tizfE';
+    ytVideoWrap.innerHTML = `
+      <div class="yt-embed__local">
+        <p>YouTube bloquea videos incrustados al abrir como archivo local (<code>file://</code>). En Hostinger o <code>http://localhost</code> se reproduce directamente acá.</p>
+        <a class="btn btn--primary" href="${videoUrl}" target="_blank" rel="noopener noreferrer">Ver en YouTube</a>
+      </div>`;
   }
 
   /* 6. Gallery Lightbox */
