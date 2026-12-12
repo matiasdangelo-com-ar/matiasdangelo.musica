@@ -1,13 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 950 480" role="img" aria-label="Logo MD - Matias Dangelo">
-  <!-- Bloque izquierdo negro + marco exterior negro (LOGO NUEVO_blanco_negro.png) -->
-  <rect x="0" y="0" width="950" height="480" fill="#000000"/>
-  <!-- M geométrica blanca sobre fondo negro -->
-  <path d="M56 60H424V427H331V152H286V244H194V152H148V427H56Z" fill="#ffffff"/>
-  <!-- Bloque derecho blanco con marco negro -->
-  <rect x="481" y="14" width="455" height="452" fill="#ffffff"/>
-  <!-- D geométrica negra sobre fondo blanco -->
-  <polygon points="527,60 848,60 894,106 894,381 848,427 527,427" fill="#000000"/>
-  <polygon points="619,152 780,152 803,175 803,312 780,335 619,335" fill="#ffffff"/>
-  <!-- Filete neutro muy sutil para que el bloque negro se distinga sobre el header oscuro -->
-  <rect x="3" y="3" width="944" height="474" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 916 481" role="img" aria-label="Logo MD - Matias Dangelo">
+  <!-- Fondo negro puro (LOGO NUEVO_blanco_negro.png) -->
+  <rect x="0" y="0" width="916" height="481" fill="#000000"/>
+  <!-- M geométrica blanca -->
+  <path d="M63 58H430V425H338V150H292V241H201V150H154V425H63Z" fill="#ffffff"/>
+  <!-- D geométrica blanca -->
+  <polygon points="492,61 813,61 859,107 859,382 813,428 492,428" fill="#ffffff"/>
+  <polygon points="584,153 745,153 768,176 768,313 745,336 584,336" fill="#000000"/>
 </svg>
